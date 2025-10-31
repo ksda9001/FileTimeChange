@@ -13,32 +13,28 @@ Add-Content -Path $LogFile -Value ("目标时间: {0}" -f $TargetTime)
 foreach ($FilePath in $args) {
     if (Test-Path $FilePath) {
         $Item = Get-Item $FilePath
-        try {
-            # 修改当前项（无论是文件还是文件夹）本身的时间
+    
+        if ($Item.PSIsContainer) {
+            # 文件夹递归处理（PowerShell 2.0 没有 -File 参数）
+            $AllItems = Get-ChildItem -Path $FilePath -Recurse -Force
+            foreach ($Obj in $AllItems) {
+                try {
+                    $Obj.CreationTime  = $TargetTime
+                    $Obj.LastWriteTime = $TargetTime
+                    $Obj.LastAccessTime = $TargetTime
+                    Write-Host "已修改：" $Obj.FullName
+                    Add-Content -Path $LogFile -Value ("已修改: {0}" -f $Obj.FullName)
+                } catch {
+                    Write-Host "跳过无法修改的文件：" $Obj.FullName
+                    Add-Content -Path $LogFile -Value ("跳过: {0}" -f $Obj.FullName)
+                }
+            }
+
             $Item.CreationTime   = $TargetTime
             $Item.LastWriteTime  = $TargetTime
             $Item.LastAccessTime = $TargetTime
             Write-Host "已修改目标项时间：" $Item.FullName
             Add-Content -Path $LogFile -Value ("已修改目标项: {0}" -f $Item.FullName)
-        } catch {
-            Write-Host "跳过无法修改的目标项：" $Item.FullName
-            Add-Content -Path $LogFile -Value ("跳过目标项: {0}" -f $Item.FullName)
-        }
-        if ($Item.PSIsContainer) {
-            # 文件夹递归处理（PowerShell 2.0 没有 -File 参数）
-            $Files = Get-ChildItem -Path $FilePath -Recurse -ErrorAction SilentlyContinue | Where-Object { -not $_.PSIsContainer }
-            foreach ($File in $Files) {
-                try {
-                    $File.CreationTime  = $TargetTime
-                    $File.LastWriteTime = $TargetTime
-                    $File.LastAccessTime = $TargetTime
-                    Write-Host "已修改：" $File.FullName
-                    Add-Content -Path $LogFile -Value ("已修改: {0}" -f $File.FullName)
-                } catch {
-                    Write-Host "跳过无法修改的文件：" $File.FullName
-                    Add-Content -Path $LogFile -Value ("跳过: {0}" -f $File.FullName)
-                }
-            }
         } else {
             # 单个文件
             $Item.CreationTime  = $TargetTime
